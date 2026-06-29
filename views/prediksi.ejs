@@ -1,0 +1,194 @@
+<%- include('partials/header') %>
+
+<div class="container mx-auto px-6 py-10 max-w-3xl">
+
+    <div class="text-center mb-8">
+        <h1 class="text-3xl font-bold text-gray-800">Prediksi Penyakit</h1>
+        <p class="text-gray-500 mt-2">Pilih gejala yang Anda rasakan untuk mendapatkan prediksi awal penyakit menggunakan algoritma Random Forest.</p>
+    </div>
+
+    <% if (error) { %>
+    <div class="mb-6 bg-red-100 border border-red-400 text-red-800 rounded-lg px-4 py-3 flex items-start gap-3">
+        <span class="text-2xl">⚠️</span>
+        <p class="text-sm font-semibold self-center"><%= error %></p>
+    </div>
+    <% } %>
+
+    <% if (!result) { %>
+    <!-- ===================== FORM PREDIKSI ===================== -->
+    <div class="bg-white rounded-xl shadow-xl overflow-hidden">
+        <div class="bg-k_emerald p-4 text-white text-center">
+            <h2 class="text-2xl font-bold">Formulir Prediksi Penyakit</h2>
+        </div>
+
+        <form id="form-prediksi" action="/prediksi" method="POST" class="p-8 space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-gray-700 font-bold mb-2">Nama Pasien</label>
+                    <input type="text" name="namaPasien" required value="<%= old.namaPasien || '' %>"
+                        class="w-full border rounded-lg px-4 py-2 focus:outline-none focus:border-k_emerald">
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-bold mb-2">Umur</label>
+                    <input type="number" name="umur" min="0" max="120" required value="<%= old.umur || '' %>"
+                        class="w-full border rounded-lg px-4 py-2 focus:outline-none focus:border-k_emerald">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-gray-700 font-bold mb-2">Jenis Kelamin</label>
+                <div class="flex gap-6">
+                    <label class="flex items-center gap-2">
+                        <input type="radio" name="jenisKelamin" value="Laki-laki" required <%= old.jenisKelamin === 'Laki-laki' ? 'checked' : '' %>>
+                        Laki-laki
+                    </label>
+                    <label class="flex items-center gap-2">
+                        <input type="radio" name="jenisKelamin" value="Perempuan" <%= old.jenisKelamin === 'Perempuan' ? 'checked' : '' %>>
+                        Perempuan
+                    </label>
+                </div>
+            </div>
+
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <label class="block text-gray-700 font-bold">Pilih Gejala</label>
+                    <span id="counter-gejala" class="text-sm font-medium text-gray-400">0 gejala dipilih</span>
+                </div>
+                <p class="text-sm text-gray-500 mb-3">Silakan pilih minimal <%= minSymptoms %> gejala yang Anda rasakan.</p>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <% var oldGejala = Array.isArray(old.gejala) ? old.gejala : (old.gejala ? [old.gejala] : []); %>
+                    <% symptoms.forEach(function(symptom) { %>
+                    <label class="flex items-center gap-2 border rounded-lg px-3 py-2 cursor-pointer hover:bg-emerald-50 has-[:checked]:bg-emerald-50 has-[:checked]:border-k_emerald transition-colors">
+                        <input type="checkbox" name="gejala" value="<%= symptom.key %>" class="gejala-checkbox accent-k_emerald" <%= oldGejala.includes(symptom.key) ? 'checked' : '' %>>
+                        <span class="text-sm text-gray-700"><%= symptom.label %></span>
+                    </label>
+                    <% }); %>
+                </div>
+
+                <p id="pesan-validasi" class="hidden mt-3 text-sm font-semibold text-red-600">
+                    Silakan pilih minimal dua gejala sebelum melakukan prediksi.
+                </p>
+            </div>
+
+            <div class="flex gap-3 pt-2">
+                <button type="reset" class="flex-1 border-2 border-gray-300 text-gray-600 font-bold py-3 rounded-lg hover:bg-gray-50 transition">
+                    Reset
+                </button>
+                <button type="submit" id="btn-prediksi" class="flex-1 bg-k_emerald text-white font-bold py-3 rounded-lg hover:bg-emerald-700 transition">
+                    Prediksi Penyakit
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ===================== OVERLAY LOADING ===================== -->
+    <div id="overlay-loading" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-xl p-8 flex flex-col items-center gap-4 shadow-2xl">
+            <svg class="animate-spin h-10 w-10 text-k_emerald" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+            <p class="text-gray-700 font-medium">Sedang memproses prediksi...</p>
+        </div>
+    </div>
+
+    <script>
+        const checkboxes = document.querySelectorAll('.gejala-checkbox');
+        const counter = document.getElementById('counter-gejala');
+        const pesanValidasi = document.getElementById('pesan-validasi');
+        const form = document.getElementById('form-prediksi');
+        const overlay = document.getElementById('overlay-loading');
+        const MIN_GEJALA = <%= minSymptoms %>;
+
+        function updateCounter() {
+            const jumlah = document.querySelectorAll('.gejala-checkbox:checked').length;
+            counter.textContent = jumlah + ' gejala dipilih';
+            counter.classList.toggle('text-k_emerald', jumlah >= MIN_GEJALA);
+            counter.classList.toggle('text-gray-400', jumlah < MIN_GEJALA);
+        }
+        checkboxes.forEach((cb) => cb.addEventListener('change', updateCounter));
+        updateCounter(); // sinkronkan counter saat halaman dimuat (mis. setelah validasi gagal)
+
+        form.addEventListener('submit', (e) => {
+            const jumlah = document.querySelectorAll('.gejala-checkbox:checked').length;
+            if (jumlah < MIN_GEJALA) {
+                e.preventDefault();
+                pesanValidasi.classList.remove('hidden');
+                pesanValidasi.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+            pesanValidasi.classList.add('hidden');
+            overlay.classList.remove('hidden');
+        });
+    </script>
+    <% } else { %>
+    <!-- ===================== HASIL PREDIKSI ===================== -->
+    <div class="bg-white rounded-xl shadow-xl overflow-hidden mb-6">
+        <div class="bg-k_emerald p-4 text-white text-center">
+            <h2 class="text-2xl font-bold">Hasil Prediksi Penyakit</h2>
+            <span class="inline-block mt-1 text-xs font-semibold bg-white bg-opacity-20 px-3 py-1 rounded-full">
+                Sistem Pendukung Keputusan
+            </span>
+        </div>
+
+        <div class="p-8">
+            <!-- Ringkasan Pasien -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mb-6 bg-gray-50 rounded-lg p-4">
+                <div><span class="text-gray-400 block">Nama Pasien</span><span class="font-semibold text-gray-700"><%= result.namaPasien %></span></div>
+                <div><span class="text-gray-400 block">Umur</span><span class="font-semibold text-gray-700"><%= result.umur %> tahun</span></div>
+                <div><span class="text-gray-400 block">Jenis Kelamin</span><span class="font-semibold text-gray-700"><%= result.jenisKelamin %></span></div>
+                <div><span class="text-gray-400 block">Gejala</span><span class="font-semibold text-gray-700"><%= result.gejalaLabel.join(', ') %></span></div>
+            </div>
+
+            <!-- Penyakit Utama -->
+            <div class="text-center mb-8">
+                <p class="text-gray-500 text-sm mb-1">Kemungkinan Penyakit</p>
+                <h3 class="text-3xl font-extrabold text-k_emerald"><%= result.infoPenyakitUtama.namaPenyakit %></h3>
+                <p class="text-gray-500 text-sm mt-1">Probabilitas: <span class="font-bold text-gray-700"><%= result.top3[0].probabilitas_persen %></span></p>
+            </div>
+
+            <!-- Top 3 -->
+            <h4 class="font-bold text-gray-700 mb-3">Top 3 Kemungkinan Penyakit</h4>
+            <div class="space-y-4 mb-8">
+                <% result.top3.forEach(function(item, index) { %>
+                <div class="border rounded-lg p-4 <%= index === 0 ? 'border-k_emerald bg-emerald-50' : 'border-gray-200' %>">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="font-bold text-gray-800">#<%= item.peringkat %> &mdash; <%= item.info.namaPenyakit %></span>
+                        <span class="font-bold text-k_emerald"><%= item.probabilitas_persen %></span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2 mb-3">
+                        <div class="bg-k_emerald h-2 rounded-full" style="width: <%= item.probabilitas_persen %>"></div>
+                    </div>
+                    <p class="text-sm text-gray-600 mb-2"><%= item.info.penjelasanSingkat %></p>
+                    <p class="text-xs text-gray-500 mb-1"><span class="font-semibold">Gejala Umum:</span> <%= item.info.gejalaUmum.join(', ') %></p>
+                    <p class="text-xs text-gray-500"><span class="font-semibold">Saran Awal:</span></p>
+                    <ul class="list-disc list-inside text-xs text-gray-500">
+                        <% item.info.saranAwal.forEach(function(saran) { %>
+                        <li><%= saran %></li>
+                        <% }); %>
+                    </ul>
+                </div>
+                <% }); %>
+            </div>
+
+            <!-- Disclaimer -->
+            <div class="bg-amber-50 border border-amber-300 rounded-lg p-4 text-sm text-amber-800">
+                <p class="font-semibold mb-1">⚠️ Disclaimer</p>
+                <p>Hasil prediksi ini hanya sebagai pendukung keputusan awal dan bukan merupakan diagnosis medis. Untuk memastikan kondisi kesehatan, silakan berkonsultasi dengan dokter atau tenaga kesehatan.</p>
+            </div>
+
+            <div class="flex gap-3 mt-6">
+                <a href="/prediksi" class="flex-1 text-center border-2 border-k_emerald text-k_emerald font-bold py-3 rounded-lg hover:bg-emerald-50 transition">
+                    Prediksi Lagi
+                </a>
+                <a href="/booking" class="flex-1 text-center bg-k_rose text-white font-bold py-3 rounded-lg hover:bg-red-800 transition">
+                    Daftar Berobat
+                </a>
+            </div>
+        </div>
+    </div>
+    <% } %>
+</div>
+
+<%- include('partials/footer') %>

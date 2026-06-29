@@ -1,0 +1,92 @@
+<%- include('../partials/header') %>
+<div class="container mx-auto px-6 py-10">
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-3xl font-bold text-gray-800 border-l-4 border-k_emerald pl-4">Riwayat Prediksi</h2>
+        <div class="text-gray-600"><%= total %> data ditemukan</div>
+    </div>
+
+    <!-- Search & Filter -->
+    <form action="/admin/riwayat-prediksi" method="GET" class="bg-white rounded-lg shadow p-4 mb-6 flex flex-col sm:flex-row gap-3">
+        <input type="text" name="search" placeholder="Cari nama pasien..." value="<%= search %>"
+            class="flex-1 border rounded-lg px-4 py-2 focus:outline-none focus:border-k_emerald">
+
+        <select name="penyakit" class="border rounded-lg px-4 py-2 focus:outline-none focus:border-k_emerald">
+            <option value="">Semua Penyakit</option>
+            <% daftarPenyakit.forEach(function(p) { %>
+            <option value="<%= p %>" <%= penyakit === p ? 'selected' : '' %>><%= p %></option>
+            <% }); %>
+        </select>
+
+        <button type="submit" class="bg-k_emerald text-white font-bold px-6 py-2 rounded-lg hover:bg-emerald-700 transition">
+            Cari
+        </button>
+        <% if (search || penyakit) { %>
+        <a href="/admin/riwayat-prediksi" class="text-center border-2 border-gray-300 text-gray-600 font-bold px-6 py-2 rounded-lg hover:bg-gray-50 transition">
+            Reset
+        </a>
+        <% } %>
+    </form>
+
+    <div class="bg-white rounded-lg shadow-lg overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-k_emerald text-white">
+                    <th class="p-4">Tanggal</th>
+                    <th class="p-4">Pasien</th>
+                    <th class="p-4">Gejala</th>
+                    <th class="p-4">Hasil Prediksi</th>
+                    <th class="p-4">Top 3 Probabilitas</th>
+                    <th class="p-4">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200">
+                <% if (riwayat.length === 0) { %>
+                <tr><td colspan="6" class="p-4 text-center text-gray-500">Belum ada riwayat prediksi.</td></tr>
+                <% } %>
+
+                <% riwayat.forEach(function(item) { %>
+                <tr class="hover:bg-emerald-50 transition align-top">
+                    <td class="p-4 text-sm text-gray-600 whitespace-nowrap">
+                        <%= new Date(item.tanggal_prediksi).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) %>
+                    </td>
+                    <td class="p-4">
+                        <div class="font-bold"><%= item.nama_pasien %></div>
+                        <div class="text-sm text-gray-500"><%= item.umur %> tahun &middot; <%= item.jenis_kelamin %></div>
+                    </td>
+                    <td class="p-4 text-sm text-gray-600 max-w-xs">
+                        <%= (item.gejala || []).join(', ') %>
+                    </td>
+                    <td class="p-4">
+                        <span class="bg-emerald-100 text-emerald-800 text-xs font-bold px-2 py-1 rounded">
+                            <%= item.hasil_utama %>
+                        </span>
+                    </td>
+                    <td class="p-4 text-xs text-gray-600 space-y-0.5">
+                        <% (item.top3 || []).forEach(function(p) { %>
+                        <div><%= p.peringkat %>. <%= p.penyakit %> &mdash; <span class="font-semibold"><%= p.probabilitas_persen %></span></div>
+                        <% }); %>
+                    </td>
+                    <td class="p-4">
+                        <form action="/admin/riwayat-prediksi/<%= item.id %>?_method=DELETE" method="POST" onsubmit="return confirm('Hapus riwayat ini?');">
+                            <button type="submit" class="bg-red-500 hover:bg-red-600 text-white text-sm px-3 py-1 rounded">🗑</button>
+                        </form>
+                    </td>
+                </tr>
+                <% }); %>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    <% if (totalPages > 1) { %>
+    <div class="flex justify-center gap-2 mt-6">
+        <% for (let i = 1; i <= totalPages; i++) { %>
+        <a href="/admin/riwayat-prediksi?page=<%= i %>&search=<%= encodeURIComponent(search) %>&penyakit=<%= encodeURIComponent(penyakit) %>"
+           class="px-4 py-2 rounded-lg font-medium <%= i === page ? 'bg-k_emerald text-white' : 'bg-white text-gray-600 hover:bg-emerald-50 border' %>">
+            <%= i %>
+        </a>
+        <% } %>
+    </div>
+    <% } %>
+</div>
+<%- include('../partials/footer') %>
